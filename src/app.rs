@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use eframe::egui;
@@ -120,6 +120,9 @@ pub struct App {
     size_cache: HashMap<PathBuf, Vec<Entry>>,
     /// 드라이브의 부가 정보(모델 · 상태 등) — 읽는 데 몇 초 걸려 나중에 채워진다.
     drive_info: health::Shared,
+    /// 드라이브 감시 — 뒤에서 2초마다 읽는 드라이브 목록(이동식 디스크를 꽂거나 뽑으면 달라진다)과, 화면에 마지막으로 반영한 목록.
+    drive_watch: Option<Arc<Mutex<Vec<String>>>>,
+    drive_seen: Vec<String>,
     /// 사용자가 더한 판정 기준(rules.toml).
     user_rules: Vec<UserRule>,
     /// 「규칙 추가」에 적는 중인 것.
@@ -233,6 +236,8 @@ impl App {
             size_job: None,
             size_cache: HashMap::new(),
             drive_info: health::start(),
+            drive_watch: None,
+            drive_seen: Vec::new(),
             user_rules: Vec::new(),
             rule_draft: UserRule::default(),
             rule_by_path: false,
@@ -567,6 +572,44 @@ impl App {
     }
 
     /// 지우거나 합치거나 압축하는 중인가 — 이 동안은 닫지도, 업데이트하지도 않는다.
+    /// 드라이브가 생기거나 없어졌으면(USB 를 꽂거나 뽑았으면) 드라이브 목록을 다시 읽는다.
+    /// 목록은 뒤에서 읽는다 — 응답 없는 네트워크 드라이브가 화면을 멈추게 하지 않도록.
+    /// 작업 중에는 건드리지 않고, 끝난 뒤에 반영한다.
+    fn poll_drives(&mut self, ctx: &egui::Context) {
+        let watch = self.drive_watch.get_or_insert_with(|| {
+            self.drive_seen = self.drives.iter().map(|d| d.root.clone()).collect();
+            let shared = Arc::new(Mutex::new(self.drive_seen.clone()));
+            let (out, ctx) = (shared.clone(), ctx.clone());
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                let now: Vec<String> = list_drives().into_iter().map(|d| d.root).collect();
+                let mut last = out.lock().unwrap();
+                if *last != now {
+                    *last = now;
+                    drop(last);
+                    ctx.request_repaint();
+                }
+            });
+            shared
+        });
+        let now = watch.lock().unwrap().clone();
+        if now == self.drive_seen || self.working() {
+            return;
+        }
+        self.drive_seen = now;
+        self.drives = list_drives();
+        self.size_cache.clear();
+        self.drive_info = health::start();
+        // 보고 있던 드라이브가 없어졌으면 첫 드라이브로 옮긴다.
+        let here = normalize_root(&self.root);
+        if !self.drives.iter().any(|d| here.starts_with(&d.root)) {
+            if let Some(first) = self.drives.first().map(|d| d.root.clone()) {
+                self.status = crate::i18n::t("드라이브가 제거되어 첫 드라이브로 옮겼습니다.").to_string();
+                self.open_sizes(PathBuf::from(first));
+            }
+        }
+    }
+
     fn working(&self) -> bool {
         matches!(self.busy, Busy::Cleaning(_)) || self.dup_del.is_some() || self.git_run.is_some() || self.trash_job.is_some()
     }
@@ -3138,6 +3181,7 @@ impl eframe::App for App {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_update(ctx);
+        self.poll_drives(ctx);
         self.update_card(ctx);
         self.track_window(ctx);
         // 도구 줄이 겹치지 않는 너비를 창의 최소 크기로 건다(화면보다 크게는 잡지 않는다).

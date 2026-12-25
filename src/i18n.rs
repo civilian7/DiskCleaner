@@ -689,4 +689,5 @@ const TABLE: &[(&str, &str)] = &[
     ("이 운영체제에서는 자동으로 설치하지 않습니다", "Automatic install is not available on this system"),
     ("내장", "Internal"),
     ("디스크 이미지", "Disk image"),
+    ("드라이브가 제거되어 첫 드라이브로 옮겼습니다.", "The drive was removed; moved to the first drive."),
 ];
