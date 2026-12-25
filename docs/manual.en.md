@@ -58,6 +58,7 @@ Items marked "Check" are ones the program could not decide about. Read the reaso
 - The health mark (Healthy, Warning, Unhealthy) is what the disk itself reports.
 - The temperature is next to the disk model (Windows). Its color goes from blue through green and orange to red as the disk gets hotter. Devices that do not report a temperature, such as USB sticks, show nothing.
 - Network drives are marked "cannot clean". You can see their sizes, but they are not scanned or cleaned.
+- When you plug in or remove a removable disk such as a USB stick, the list changes by itself. If you remove the drive you are looking at, the program moves to the first drive.
 - The refresh icon at the top reads the drive list, sizes and temperatures again.
 
 ---

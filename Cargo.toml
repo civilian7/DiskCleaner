@@ -1,6 +1,6 @@
 [package]
 name = "diskcleaner"
-version = "1.1.0"
+version = "1.1.1"
 edition = "2021"
 description = "빌드 산출물·캐시·임시 파일·큰 파일을 찾아 디스크 공간을 되찾는 도구 (Windows · macOS)"
 
