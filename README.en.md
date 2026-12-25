@@ -89,3 +89,7 @@ Settings and your rules are stored in `%APPDATA%\DiskCleaner` on Windows and `~/
 ## Update crate
 
 The self-update code (GitHub releases) lives in [`crates/ghupdate`](crates/ghupdate) so that other programs can reuse it.
+
+## License
+
+[MIT](LICENSE)

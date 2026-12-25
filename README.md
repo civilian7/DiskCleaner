@@ -89,3 +89,7 @@ cargo build --release
 ## 업데이트 크레이트
 
 GitHub 릴리스로 자체 업데이트를 하는 부분은 [`crates/ghupdate`](crates/ghupdate)로 분리해 두어 다른 프로그램에서도 쓸 수 있습니다.
+
+## 라이선스
+
+[MIT](LICENSE)

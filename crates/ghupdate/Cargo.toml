@@ -2,6 +2,7 @@
 name = "ghupdate"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 description = "GitHub 릴리스로 하는 자체 업데이트: 새 버전 확인, 내려받기, 해시 검증, 실행 파일 바꿔 넣기. egui 용 알림 카드 포함(기능 `egui`)"
 
 [dependencies]
