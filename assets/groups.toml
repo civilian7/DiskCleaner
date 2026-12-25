@@ -1,0 +1,72 @@
+# DiskCleaner — 분류 목록. 「설정」 화면에 이 차례대로 나옵니다.
+# name: 분류 이름
+# keywords: 내장 기준의 정리 사유에 이 낱말이 들어 있으면 이 분류로 봅니다(위에서부터 먼저 맞는 분류).
+#           내 규칙은 규칙에 적은 분류를 그대로 따르므로, 새로 만든 분류에는 keywords 가 없어도 됩니다.
+# 새 분류는 [[group]] 블록을 더하면 됩니다. 기본 분류를 지워도 다음 실행 때 다시 생깁니다.
+
+[[group]]
+name = '공통'
+
+[[group]]
+name = '루미'
+keywords = ['루미']
+
+[[group]]
+name = '에이전트'
+keywords = ['Claude', 'Codex', 'Gemini']
+
+[[group]]
+name = 'Rust'
+keywords = ['Rust', 'cargo', 'rustup']
+
+[[group]]
+name = 'Windows'
+keywords = ['Windows', '오류 덤프', '오류 보고', '탐색기', '휴지통', '임시 폴더']
+
+[[group]]
+name = 'Visual Studio · .NET'
+keywords = ['.NET', 'Visual', 'NuGet']
+
+[[group]]
+name = 'Delphi · Lazarus'
+keywords = ['Delphi', 'Lazarus']
+
+[[group]]
+name = 'Xcode'
+keywords = ['Xcode', 'iOS', 'SwiftPM', 'Carthage']
+
+[[group]]
+name = 'Flutter · iOS'
+keywords = ['Flutter', 'Dart', 'CocoaPods']
+
+[[group]]
+name = 'Java · Android'
+keywords = ['Maven', 'sbt', 'Gradle', 'Android', 'IntelliJ']
+
+[[group]]
+name = 'Python'
+keywords = ['Python', 'pip', 'uv 캐시', 'Poetry', 'Hugging', 'PyTorch']
+
+[[group]]
+name = 'Node'
+keywords = ['npm', 'pnpm', '웹 ', 'Yarn', 'Bun', 'Deno', 'Electron', 'electron', 'node-gyp', 'Playwright', 'Cypress', 'Puppeteer', 'Bower', '커버리지']
+
+[[group]]
+name = 'C · C++'
+keywords = ['vcpkg', 'CMake', 'ccache', 'sccache', 'Conan']
+
+[[group]]
+name = 'Go · Zig · Swift 등'
+keywords = ['Go ', 'Zig', 'Swift', 'Haskell', 'Elixir', 'Terraform', 'PHP', 'Homebrew']
+
+[[group]]
+name = '게임 엔진'
+keywords = ['Unity', 'Unreal', 'Godot']
+
+[[group]]
+name = '편집기 · 앱'
+keywords = ['VS Code', 'JetBrains', '브라우저 엔진']
+
+[[group]]
+name = '파일'
+keywords = ['임시 파일', '큰 파일', '가상 디스크']

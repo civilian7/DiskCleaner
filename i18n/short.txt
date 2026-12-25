@@ -1,0 +1,32 @@
+왼쪽에서 드라이브를 고르면 폴더별 용량이 나옵니다. 「검사」를 누르면 지워도 되는 항목을 찾습니다. 검사만으로는 아무것도 지워지지 않습니다. => 드라이브를 고르면 폴더 용량이 나옵니다. 「검사」는 찾기만 하고 지우지 않습니다. => Pick a drive to see folder sizes. "Scan" only finds; it deletes nothing.
+{} — 후보 {}개, {}. 지울 항목을 확인하고 「선택 항목 정리」를 누르세요. => {} — 후보 {}개, {} => {} — {} candidates, {}
+휴지통으로 보냈습니다. 휴지통을 비워야 공간이 확보됩니다. (확보한 공간 {}) => 휴지통으로 보냈습니다. 비워야 공간이 생깁니다. (확보 {}) => Moved to the Recycle Bin; empty it to free space. (Freed {})
+ 지우지 못한 항목이 {failed}개 있습니다. 목록의 설명을 확인하세요. =>  지우지 못한 항목 {failed}개. =>  {failed} items not deleted.
+{done} 「검사」를 누르면 새 기준으로 다시 찾습니다. => {done} 다시 검사하면 반영됩니다. => {done} Scan again to apply.
+정리 후보는 아래 기준으로만 고릅니다. 폴더 이름만 보고 판단하지 않고, 옆에 프로젝트 파일이 있는지, 정해진 위치인지, 며칠 동안 바뀌지 않았는지를 함께 확인합니다. => 정리 후보는 아래 기준으로만 고릅니다. 이름뿐 아니라 프로젝트 파일, 위치, 바뀌지 않은 기간을 함께 봅니다. => Candidates come only from the rules below: the name plus a project file, the location, and how long it has been untouched.
+안전하게 지울 수 있어 「추천 선택」에 포함되는 항목 => 안전하게 지울 수 있는 항목 => Safe to delete
+목록에는 나오지만 직접 골라야 지워지는 항목 => 직접 확인하고 골라야 하는 항목 => Needs your own check
+「추천 선택」에 넣기 — 안전하게 지울 수 있을 때만 => 안전하게 지울 수 있을 때만 체크 => Check only if safe to delete
+rules.toml을 편집기로 엽니다 — 직접 수정해도 됩니다 => rules.toml을 편집기로 엽니다 => Opens rules.toml in your editor
+직접 수정한 규칙 파일을 다시 불러옵니다 => 규칙 파일을 다시 불러옵니다 => Reloads the rules file
+이 규칙을 삭제합니다(파일 · 폴더는 건드리지 않습니다) => 규칙만 삭제합니다 => Removes the rule only
+「{}」 분류에 추가할 규칙을 입력하고 「규칙 추가」를 누르세요. => 「{}」에 추가할 규칙을 입력하세요. => Enter a rule for "{}".
+이 크기 이상인 파일을 「큰 파일」로 따로 보여 줍니다 => 이 크기 이상을 큰 파일로 봅니다 => Files this big count as large
+{}에서 지워도 되는 항목을 찾습니다 => {}에서 정리 후보를 찾습니다 => Finds candidates in {}
+안전하게 지울 수 있는 항목만 고릅니다 — 순수 캐시 · 중간 산출물 · 오래된 임시 파일 => 안전한 항목만 고릅니다(캐시 · 중간 산출물 · 오래된 임시 파일) => Selects safe items only (caches, intermediates, old temp files)
+새로 고침 — 드라이브 목록과 용량을 다시 읽습니다 => 새로 고침 => Refresh
+누르면 이 드라이브의 폴더별 용량이 나옵니다 => 폴더 용량 보기 => Show folder sizes
+이 컴퓨터의 디스크가 아니어서 용량만 볼 수 있고 정리는 할 수 없습니다 => 로컬 디스크가 아니어서 용량만 볼 수 있습니다 => Not a local disk: sizes only
+이 컴퓨터의 디스크가 아니어서 정리할 수 없습니다(용량 보기만 됩니다). => 로컬 디스크가 아니어서 정리할 수 없습니다. => Not a local disk: cannot clean.
+왼쪽에서 드라이브를 고르면 폴더별 용량을 보여 줍니다. => 드라이브를 고르세요. => Pick a drive.
+누르면 이 폴더 안으로 들어갑니다 => 누르면 들어갑니다 => Click to open
+영구 삭제 — 공간이 바로 확보됩니다. 되돌릴 수 없습니다. => 영구 삭제 — 되돌릴 수 없습니다 => Delete permanently — cannot be undone
+휴지통으로 보내기 — 되돌릴 수 있지만, 휴지통을 비워야 공간이 확보됩니다. => 휴지통으로 보내기 — 비워야 공간이 생깁니다 => Move to Recycle Bin — space is freed when emptied
+위의 「검사」를 누르면 지워도 되는 항목을 찾습니다. => 아직 검사하지 않았습니다. => Not scanned yet.
+추천 항목이 없습니다 — 후보 {}개는 모두 직접 확인하고 골라야 하는 것입니다(빌드 결과 · 다시 받아야 하는 것 · 최근에 바뀐 폴더). => 추천 항목이 없습니다. 후보 {}개는 직접 확인해야 합니다. => Nothing recommended. All {} candidates need your own check.
+추천 항목 {n}개({})를 골랐습니다. 확인하고 「선택 항목 정리」를 누르세요. => 추천 항목 {n}개({})를 골랐습니다. => Selected {n} recommended items ({}).
+지우면 되돌리기 어렵거나, 지금 쓰는 중이거나, 내 자료일 수 있습니다. 정리 사유를 읽고 확인한 뒤에 고르세요. => 되돌리기 어렵거나, 사용 중이거나, 내 자료일 수 있습니다. => Hard to undo, in use, or possibly your data.
+정리 후보 목록의 「⚠ 위험」은 되돌리기 어렵거나, 쓰는 중이거나, 내 자료일 수 있는 항목입니다. => 「⚠ 위험」은 되돌리기 어렵거나, 사용 중이거나, 내 자료일 수 있는 항목입니다. => "⚠ Risky": hard to undo, in use, or possibly your data.
+⚠ 위험 표시 항목이 {risky}개 들어 있습니다. 정리 사유를 확인했는지 다시 보세요. => ⚠ 위험 항목 {risky}개가 포함되어 있습니다. => ⚠ {risky} risky items included.
+{} — 운영체제 · 프로그램 폴더는 검사하지 않습니다(지우면 프로그램이 망가집니다). 용량 보기만 됩니다. => {} — 시스템 · 프로그램 폴더는 검사하지 않습니다. => {} — system and program folders are not scanned.
+휴지통에 넣을 수 없는 이름입니다(nul · con 등, 점 · 공백으로 끝남) — 「영구 삭제」로 지우세요 => 휴지통에 넣을 수 없는 이름입니다 — 「영구 삭제」로 지우세요 => Cannot go to the Recycle Bin — use "Delete permanently"
