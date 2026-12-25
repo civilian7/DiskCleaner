@@ -47,12 +47,21 @@ fn main() -> eframe::Result {
         args.remove(1);
     }
 
+    // 지난번 창의 위치 · 크기를 되살린다.
+    let saved = app::saved_window();
+    let size = saved.map_or([1120.0, 720.0], |(_, size, _)| size);
+    let mut viewport = egui::ViewportBuilder::default().with_inner_size(size);
+    if let Some((Some(at), _, _)) = saved {
+        viewport = viewport.with_position(at);
+    }
+    if let Some((_, _, true)) = saved {
+        viewport = viewport.with_maximized(true);
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: viewport
             .with_icon(egui::IconData { rgba: app::ICON_RGBA.to_vec(), width: 64, height: 64 })
             .with_title("DiskCleaner")
-            .with_inner_size([1120.0, 720.0])
-            .with_min_inner_size([760.0, 420.0])
+            .with_min_inner_size([900.0, 560.0])
             // Windows 에서는 캡션바를 직접 그린다(제품 이름 · 테마 · 언어 단추를 거기 둔다).
             .with_decorations(!cfg!(windows))
             // 모서리를 둥글게 그리려면 창이 투명해야 한다.

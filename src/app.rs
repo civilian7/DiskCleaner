@@ -139,7 +139,18 @@ pub struct App {
     /// 새 버전이 있으면 그 버전 — 제품 이름 표시가 깜빡인다.
     update: Option<String>,
     /// 새 버전 확인(시작할 때 한 번, 뒤에서).
-    update_check: Option<std::sync::mpsc::Receiver<Option<String>>>,
+    update_check: Option<std::sync::mpsc::Receiver<Option<crate::update::Release>>>,
+    /// 새 버전의 릴리스(알림 카드의 재료).
+    update_release: Option<crate::update::Release>,
+    /// 알림 카드가 열려 있는가.
+    update_card: bool,
+    /// 건너뛰기로 한 버전 — 이 버전은 알리지 않는다.
+    update_skip: String,
+    /// 창의 마지막 위치 · 크기(x, y, 너비, 높이 — 최대화하지 않았을 때의 값)와 최대화 여부. 다음에 켤 때 되살린다.
+    win: Option<[f32; 4]>,
+    win_max: bool,
+    /// 지금 걸어 둔 창의 최소 너비.
+    min_w: f32,
     /// 새 버전 설치 중.
     update_job: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
     /// 폴더 용량을 히트맵(넓이가 크기인 네모들)으로 볼 것인가. 아니면 원 그래프.
@@ -231,9 +242,15 @@ impl App {
             rule_focus: false,
             styled: false,
             // 업데이트 확인은 아직 서버에 연결하지 않았다. 깜빡임을 미리 보려면 환경 변수로 버전을 준다.
-            update: std::env::var("DISKCLEANER_FAKE_UPDATE").ok().filter(|v| !v.is_empty()),
+            update: None,
+            update_release: None,
+            update_card: false,
+            update_skip: String::new(),
+            min_w: 0.0,
+            win: None,
+            win_max: false,
             update_check: {
-                crate::update::sweep();
+                ghupdate::sweep();
                 let (tx, rx) = std::sync::mpsc::channel();
                 std::thread::spawn(move || {
                     let _ = tx.send(crate::update::check());
@@ -329,6 +346,13 @@ impl App {
                 "fresh" => self.fresh_idx = v.parse().unwrap_or(2).min(FRESH_CHOICES.len() - 1),
                 "dupsize" => self.dup_min_idx = v.parse().unwrap_or(3).min(DUP_MIN.len() - 1),
                 "lang" => crate::i18n::set_en(v == "en"),
+                "skip" => self.update_skip = v.to_string(),
+                "win" => {
+                    if let Some((rect, max)) = parse_window(v) {
+                        self.win = Some(rect);
+                        self.win_max = max;
+                    }
+                }
                 _ => {}
             }
         }
@@ -340,7 +364,7 @@ impl App {
             let _ = std::fs::create_dir_all(dir);
         }
         let text = format!(
-            "fresh={}\nroot={}\nlarge={}\nto_trash={}\nheat={}\ntheme={}\ndupsize={}\nlang={}\n",
+            "fresh={}\nroot={}\nlarge={}\nto_trash={}\nheat={}\ntheme={}\ndupsize={}\nlang={}\nskip={}\n",
             self.fresh_idx,
             self.root,
             self.large_idx,
@@ -348,7 +372,8 @@ impl App {
             self.size_heat as u8,
             self.theme,
             self.dup_min_idx,
-            if crate::i18n::en() { "en" } else { "ko" }
+            if crate::i18n::en() { "en" } else { "ko" },
+            self.update_skip
         );
         let mut text = text;
         let mut cleaned: Vec<(&String, &String)> = self.last_clean.iter().collect();
@@ -359,7 +384,27 @@ impl App {
                 None => text.push_str(&format!("cleaned|{drive}={day}\n")),
             }
         }
+        if let Some([x, y, w, h]) = self.win {
+            text.push_str(&format!("win={x:.0},{y:.0},{w:.0},{h:.0},{}\n", self.win_max as u8));
+        }
         let _ = user_rules::write_atomic(&path, &text);
+    }
+
+    /// 창의 위치 · 크기를 기억해 둔다(최소화 · 최대화한 동안의 값은 쓰지 않는다 — 되돌렸을 때의 자리를 지킨다).
+    fn track_window(&mut self, ctx: &egui::Context) {
+        let (outer, inner, max, min) = ctx.input(|i| {
+            let v = i.viewport();
+            (v.outer_rect, v.inner_rect, v.maximized.unwrap_or(false), v.minimized.unwrap_or(false))
+        });
+        if min {
+            return;
+        }
+        self.win_max = max;
+        if let (false, Some(outer), Some(inner)) = (max, outer, inner) {
+            if inner.width() >= 200.0 && inner.height() >= 200.0 && outer.min.x > -30000.0 {
+                self.win = Some([outer.min.x, outer.min.y, inner.width(), inner.height()]);
+            }
+        }
     }
 
     // ── 검사 · 삭제 ─────────────────────────────────────────
@@ -526,25 +571,33 @@ impl App {
         matches!(self.busy, Busy::Cleaning(_)) || self.dup_del.is_some() || self.git_run.is_some() || self.trash_job.is_some()
     }
 
-    fn start_update(&mut self, version: &str) {
+    fn start_update(&mut self) {
+        let Some(release) = self.update_release.clone() else { return };
         let (tx, rx) = std::sync::mpsc::channel();
-        let version = version.to_string();
+        let version = &release.version;
         self.status = crate::tf!("새 버전(v{version})을 내려받는 중입니다…", "Downloading version v{version}…");
         std::thread::spawn(move || {
-            #[cfg(windows)]
-            let done = crate::update::install(&version);
-            #[cfg(not(windows))]
-            let done: Result<(), String> = Err(version);
-            let _ = tx.send(done);
+            let _ = tx.send(crate::update::install(&release));
         });
         self.update_job = Some(rx);
+    }
+
+    /// 새 버전을 알린다 — 건너뛴 버전이면 조용히 둔다.
+    fn offer_update(&mut self, release: crate::update::Release) {
+        if release.version == self.update_skip {
+            return;
+        }
+        self.update = Some(release.version.clone());
+        self.update_release = Some(release);
+        self.update_card = true;
     }
 
     fn poll_update(&mut self, ctx: &egui::Context) {
         if let Some(found) = self.update_check.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.update_check = None;
-            if found.is_some() {
-                self.update = found;
+            let fake = std::env::var("DISKCLEANER_FAKE_UPDATE").ok().filter(|v| !v.is_empty()).map(|v| crate::update::fake(&v));
+            if let Some(release) = fake.or(found) {
+                self.offer_update(release);
             }
         }
         if let Some(done) = self.update_job.as_ref().and_then(|rx| rx.try_recv().ok()) {
@@ -557,6 +610,48 @@ impl App {
         }
         if self.update_check.is_some() || self.update_job.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(300));
+        }
+    }
+
+    /// 새 버전 알림 카드(창 오른쪽 위).
+    fn update_card(&mut self, ctx: &egui::Context) {
+        if !self.update_card {
+            return;
+        }
+        let Some(release) = self.update_release.clone() else { return };
+        let can_install = release.has_sum && ghupdate::can_install();
+        let busy = (can_install && (self.working() || self.update_job.is_some())).then(|| crate::i18n::t("작업이 끝난 뒤에 할 수 있습니다").to_string());
+        let icon = app_icon_texture(ctx);
+        let current = crate::update::current();
+        let card = ghupdate::card::Card {
+            current: &current,
+            release: &release,
+            icon: Some(&icon),
+            primary: egui::Color32::from_rgb(0x2f, 0x6f, 0xe0),
+            english: crate::i18n::en(),
+            can_install,
+            blocked: busy.as_deref(),
+            top: CAPTION_H,
+        };
+        match ghupdate::card::show(ctx, &card) {
+            Some(ghupdate::card::Choice::Update) => {
+                self.update_card = false;
+                if can_install {
+                    self.start_update();
+                } else {
+                    open_folder(Path::new(&release.page));
+                }
+            }
+            Some(ghupdate::card::Choice::Later) => self.update_card = false,
+            Some(ghupdate::card::Choice::Skip) => {
+                self.update_card = false;
+                self.update = None;
+                self.update_release = None;
+                self.update_skip = release.version.clone();
+                self.save_settings();
+            }
+            Some(ghupdate::card::Choice::Notes) => open_folder(Path::new(&release.page)),
+            None => {}
         }
     }
 
@@ -1142,36 +1237,10 @@ impl App {
                 app_icon(ui);
                 ui.add_space(4.0);
                 let badge = product_badge(ui, self.update.as_deref());
-                let menu = egui::Id::new("product-menu");
-                // 새 버전이 있을 때만 눌린다.
+                // 새 버전이 있을 때만 눌린다 — 알림 카드를 여닫는다.
                 if self.update.is_some() && badge.clicked() {
-                    ui.memory_mut(|m| m.toggle_popup(menu));
+                    self.update_card = !self.update_card;
                 }
-                egui::popup::popup_below_widget(ui, menu, &badge, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
-                    ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
-                        ui.set_min_width(200.0);
-                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                        ui.spacing_mut().item_spacing.y = 2.0;
-                        ui.strong(format!("DiskCleaner v{}", crate::update::current()));
-                        if let Some(v) = self.update.clone() {
-                            ui.label(crate::tf!("새 버전(v{v})이 나왔습니다", "Version v{v} is available"));
-                            ui.add_space(6.0);
-                            ui.horizontal(|ui| {
-                                if cfg!(windows) {
-                                    let idle = !self.working() && self.update_job.is_none();
-                                    if ui.add_enabled(idle, egui::Button::new(crate::i18n::t("지금 업데이트"))).on_disabled_hover_text(crate::i18n::t("작업이 끝난 뒤에 할 수 있습니다")).clicked() {
-                                        self.start_update(&v);
-                                        ui.memory_mut(|m| m.close_popup());
-                                    }
-                                }
-                                if ui.button(crate::i18n::t("바뀐 점 보기")).clicked() {
-                                    open_folder(Path::new(&crate::update::release_page(&v)));
-                                    ui.memory_mut(|m| m.close_popup());
-                                }
-                            });
-                        }
-                    });
-                });
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
@@ -1324,6 +1393,7 @@ impl App {
             if !idle && ui.button(crate::i18n::t("  중지  ")).clicked() {
                 self.stop();
             }
+            let left_end = ui.cursor().left();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let (n, size) = self.selected();
                 if primary_button(ui, crate::i18n::t("선택 항목 정리"), idle && !self.confirm && n > 0).clicked() {
@@ -1344,6 +1414,7 @@ impl App {
                     let total: u64 = self.items.iter().map(|it| it.size).sum();
                     ui.weak(crate::tf!("전체 {}개 · {}", "{} in all · {}", self.items.len(), format_size(total)));
                 }
+                row_need(ui, left_end);
             });
         });
         ui.add_space(4.0);
@@ -1924,11 +1995,8 @@ impl App {
             }
         }
 
-        // 가장 긴 경로 · 설명이 다 보이는 너비(글자 수로 어림 — 한글은 넓게 잡는다).
-        let text_w = |s: &str| s.chars().map(|c| if c.is_ascii() { 7.6 } else { 13.5 }).sum::<f32>() + 20.0;
-        let path_w = self.items.iter().map(|it| text_w(&it.path.to_string_lossy())).fold(300.0_f32, f32::max).min(2400.0);
-        let note_w = self.items.iter().map(|it| text_w(&crate::i18n::note(&it.note)) * 0.92).fold(200.0_f32, f32::max).min(1200.0);
-        let main_w = path_w.max(note_w);
+        // 경로 칸은 창 너비에 맞춘다 — 길어서 넘치는 경로는 가운데를 「…」로 줄여 보여 준다(전체는 풍선말에).
+        let main_w = 260.0_f32;
         let table_w = 26.0 + 74.0 + 84.0 + main_w + 50.0;
 
         let mut action = None;
@@ -2042,7 +2110,7 @@ impl App {
                                 ui.spacing_mut().item_spacing.y = 2.0;
                                 ui.add_space(4.0);
                                 let resp = ui
-                                    .add(egui::Label::new(&text).truncate().sense(egui::Sense::click()))
+                                    .add(egui::Label::new(mid_elide(ui, &text, ui.available_width() - 4.0)).truncate().sense(egui::Sense::click()))
                                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                                     .on_hover_text(&text);
                                 // 누르면 탐색기에서 연다 — 폴더는 그 안을, 파일은 든 곳에서 그 파일을 고른 채로.
@@ -2293,9 +2361,9 @@ impl App {
                             }
                             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                                 let resp = ui
-                                    .add(egui::Label::new(path.display().to_string()).truncate().sense(egui::Sense::click()))
+                                    .add(egui::Label::new(mid_elide(ui, &path.display().to_string(), ui.available_width() - 4.0)).truncate().sense(egui::Sense::click()))
                                     .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                    .on_hover_text(crate::i18n::t("누르면 폴더를 엽니다"));
+                                    .on_hover_text(format!("{}\n{}", path.display(), crate::i18n::t("누르면 폴더를 엽니다")));
                                 if resp.clicked() {
                                     open_folder(&path);
                                 }
@@ -2603,6 +2671,7 @@ impl App {
                     }
                 }
             });
+            let left_end = ui.cursor().left();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let (n, size) = self.dup_selected();
                 if primary_button(ui, crate::i18n::t("선택 항목 정리"), idle && n > 0).clicked() {
@@ -2622,6 +2691,7 @@ impl App {
                     let wasted: u64 = self.dup_groups.iter().map(|g| g.wasted()).sum();
                     ui.weak(crate::tf!("전체 {}그룹 · {}", "{} sets in all · {}", self.dup_groups.len(), format_size(wasted)));
                 }
+                row_need(ui, left_end);
             });
         });
         ui.add_space(4.0);
@@ -2708,7 +2778,8 @@ impl App {
                                             Some(e) => format!("{} — {e}", path.display()),
                                             None => path.display().to_string(),
                                         };
-                                        let mut text = egui::RichText::new(shown);
+                                        let full = shown.to_string();
+                                        let mut text = egui::RichText::new(mid_elide(ui, &full, ui.available_width() - 4.0));
                                         if error.is_some() {
                                             text = text.color(egui::Color32::from_rgb(0xc0, 0x5c, 0x5c));
                                         } else if doomed {
@@ -2719,7 +2790,7 @@ impl App {
                                         let resp = ui
                                             .add(egui::Label::new(text).truncate().sense(egui::Sense::click()))
                                             .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                            .on_hover_text(crate::i18n::t("누르면 폴더에서 보여 줍니다 · 오른쪽 단추로 예외 추가"));
+                                            .on_hover_text(format!("{full}\n{}", crate::i18n::t("누르면 폴더에서 보여 줍니다 · 오른쪽 단추로 예외 추가")));
                                         if resp.clicked() {
                                             reveal(&path);
                                         }
@@ -3048,8 +3119,27 @@ impl eframe::App for App {
         }
     }
 
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // 창의 마지막 위치 · 크기를 남긴다.
+        self.save_settings();
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_update(ctx);
+        self.update_card(ctx);
+        self.track_window(ctx);
+        // 도구 줄이 겹치지 않는 너비를 창의 최소 크기로 건다(화면보다 크게는 잡지 않는다).
+        let need: f32 = ctx.data(|d| d.get_temp::<f32>(egui::Id::new("need-w"))).unwrap_or(0.0).max(MIN_W);
+        if need > self.min_w + 0.5 {
+            self.min_w = need;
+            let cap = ctx.input(|i| i.viewport().monitor_size).map_or(f32::INFINITY, |m| m.x - 40.0);
+            let w = need.min(cap);
+            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(w, MIN_H)));
+            let size = ctx.screen_rect().size();
+            if size.x < w || size.y < MIN_H {
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(size.x.max(w), size.y.max(MIN_H))));
+            }
+        }
         // 지우거나 합치거나 압축하는 중에는 창을 닫지 않는다 — 도중에 꺼지면 무엇이 지워졌는지 알릴 수 없다.
         if ctx.input(|i| i.viewport().close_requested()) && (self.working() || self.update_job.is_some()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -3409,15 +3499,19 @@ fn product_badge(ui: &mut egui::Ui, update: Option<&str>) -> egui::Response {
 /// 앱 아이콘(64×64 RGBA) — 드라이브와 반짝임. 창 · 작업 표시줄 · 캡션바가 같은 그림을 쓴다.
 pub const ICON_RGBA: &[u8] = include_bytes!("../assets/icon64.rgba");
 
-fn app_icon(ui: &mut egui::Ui) {
+fn app_icon_texture(ctx: &egui::Context) -> egui::TextureHandle {
     let id = egui::Id::new("app-icon");
-    let cached: Option<egui::TextureHandle> = ui.ctx().data_mut(|d| d.get_temp(id));
-    let tex = cached.unwrap_or_else(|| {
+    let cached: Option<egui::TextureHandle> = ctx.data_mut(|d| d.get_temp(id));
+    cached.unwrap_or_else(|| {
         let image = egui::ColorImage::from_rgba_unmultiplied([64, 64], ICON_RGBA);
-        let tex = ui.ctx().load_texture("app-icon", image, egui::TextureOptions::LINEAR);
-        ui.ctx().data_mut(|d| d.insert_temp(id, tex.clone()));
+        let tex = ctx.load_texture("app-icon", image, egui::TextureOptions::LINEAR);
+        ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
         tex
-    });
+    })
+}
+
+fn app_icon(ui: &mut egui::Ui) {
+    let tex = app_icon_texture(ui.ctx());
     ui.add(egui::Image::new(&tex).fit_to_exact_size(egui::vec2(22.0, 22.0)));
 }
 
@@ -4005,6 +4099,90 @@ fn home_link(ui: &mut egui::Ui) -> egui::Response {
     p.add(egui::Shape::line(vec![at(-1.3, 5.5), at(-1.3, 2.0), at(1.3, 2.0), at(1.3, 5.5)], line));
     p.text(egui::pos2(rect.left() + 23.0, rect.center().y), egui::Align2::LEFT_CENTER, text, font, color);
     resp
+}
+
+/// `x,y,너비,높이,최대화` 한 줄을 읽는다.
+fn parse_window(v: &str) -> Option<([f32; 4], bool)> {
+    let n: Vec<f32> = v.split(',').filter_map(|p| p.trim().parse().ok()).collect();
+    (n.len() == 5 && n[2] >= 200.0 && n[3] >= 200.0).then(|| ([n[0], n[1], n[2], n[3]], n[4] != 0.0))
+}
+
+/// 지난번 창의 위치 · 크기 — 창을 만들기 전에 읽는다. 위치가 지금 화면 밖이면(모니터를 뗐을 때) 크기만 돌려준다.
+pub fn saved_window() -> Option<(Option<[f32; 2]>, [f32; 2], bool)> {
+    let text = std::fs::read_to_string(settings_path()?).ok()?;
+    let (rect, max) = text.lines().filter_map(|l| l.strip_prefix("win=")).find_map(parse_window)?;
+    let [x, y, w, h] = rect;
+    Some((on_screen(x, y, w).then_some([x, y]), [w, h], max))
+}
+
+/// 창의 제목 줄이 화면 안에 걸치는가.
+#[cfg(windows)]
+fn on_screen(x: f32, y: f32, w: f32) -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetSystemMetrics(index: i32) -> i32;
+    }
+    // 모든 모니터를 합친 화면(가상 화면)의 왼쪽 · 위 · 너비 · 높이.
+    let (vx, vy, vw, vh) = unsafe { (GetSystemMetrics(76) as f32, GetSystemMetrics(77) as f32, GetSystemMetrics(78) as f32, GetSystemMetrics(79) as f32) };
+    x + w > vx + 120.0 && x < vx + vw - 120.0 && y >= vy - 8.0 && y < vy + vh - 80.0
+}
+
+#[cfg(not(windows))]
+fn on_screen(_x: f32, _y: f32, _w: f32) -> bool {
+    true
+}
+
+/// 창의 가장 작은 높이.
+const MIN_H: f32 = 560.0;
+/// 창의 가장 작은 너비(바닥값) — 도구 줄이 더 넓으면 [`row_need`] 가 잰 값으로 늘어난다.
+const MIN_W: f32 = 900.0;
+
+/// 도구 줄이 겹치지 않으려면 창이 얼마나 넓어야 하는지 잰다 — 왼쪽 단추들이 끝나는 곳 + 오른쪽 무리의 너비.
+/// 오른쪽 글(「선택 N개 · 크기」「전체 N개 · 크기」)은 지금 보이지 않아도 가장 길 때를 잡는다.
+/// 가장 큰 값을 모아 두면 `update` 가 창의 최소 크기로 건다.
+fn row_need(ui: &egui::Ui, left_end: f32) {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let measure = |s: &str| ui.fonts(|f| f.layout_no_wrap(s.to_string(), font.clone(), egui::Color32::WHITE).size().x);
+    let worst = measure(crate::i18n::t("선택 항목 정리")) + 26.0 + measure("선택 9999개 · 999.9 GB") + measure("전체 9999그룹 · 999.9 GB") + 44.0;
+    let right = ui.min_rect().width().max(worst);
+    let margin = ui.ctx().screen_rect().right() - ui.max_rect().right();
+    let need = (left_end + 12.0 + right + margin).ceil();
+    let id = egui::Id::new("need-w");
+    ui.ctx().data_mut(|d| {
+        let now: f32 = d.get_temp(id).unwrap_or(0.0);
+        if need > now {
+            d.insert_temp(id, need);
+        }
+    });
+}
+
+/// 칸에 다 들어가지 않는 경로는 가운데를 「…」로 줄인다 — 드라이브 쪽 앞머리와 파일 · 폴더 이름이 든 끝이 함께 보인다.
+fn mid_elide(ui: &egui::Ui, text: &str, width: f32) -> String {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let measure = |s: &str| ui.fonts(|f| f.layout_no_wrap(s.to_string(), font.clone(), egui::Color32::WHITE).size().x);
+    if width <= 0.0 || measure(text) <= width {
+        return text.to_string();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    // 남길 글자 수를 이분 탐색한다. 앞 1/3, 뒤 2/3 — 끝 쪽 이름이 더 중요하다.
+    let cut = |keep: usize| {
+        let head = keep / 3;
+        let tail = keep - head;
+        let mut out: String = chars[..head].iter().collect();
+        out.push('…');
+        out.extend(&chars[chars.len() - tail..]);
+        out
+    };
+    let (mut lo, mut hi) = (2usize, chars.len().saturating_sub(1));
+    while lo < hi {
+        let mid = (lo + hi + 1) / 2;
+        if measure(&cut(mid)) <= width {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    cut(lo.min(chars.len().saturating_sub(1)))
 }
 
 pub fn format_size(bytes: u64) -> String {

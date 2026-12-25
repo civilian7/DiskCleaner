@@ -686,4 +686,5 @@ const TABLE: &[(&str, &str)] = &[
     ("작업이 끝난 뒤에 할 수 있습니다", "Available once the current job is done"),
     ("내려받지 못했습니다", "Download failed"),
     ("내려받은 파일이 올바르지 않아 설치하지 않았습니다", "The download did not match, so it was not installed"),
+    ("이 운영체제에서는 자동으로 설치하지 않습니다", "Automatic install is not available on this system"),
 ];
