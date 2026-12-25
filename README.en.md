@@ -56,6 +56,20 @@ The design rule is that deleting the wrong thing is worse than failing to delete
 - System folders such as `Windows` and `Program Files`, and the inside of `.git`, are never scanned.
 - Network drives are shown for size only and cannot be cleaned.
 
+## Technology
+
+| Item | Details |
+|---|---|
+| Language | Rust. A single executable with no runtime or installer |
+| UI | [egui](https://github.com/emilk/egui) / eframe (OpenGL). The window frame, charts and cards are drawn by the app |
+| Scanning | Folders are read in parallel; the thread count follows the CPU cores and the kind of disk |
+| Deleting | The Recycle Bin goes through the operating system (`trash` crate). Right before deleting, each item is checked again for changes since the scan |
+| Disk info | Storage API and PowerShell on Windows, `diskutil` on macOS. No administrator rights are used |
+| Rules and settings | Stored in plain text files (TOML) you can read and edit |
+| Updates | Downloaded from GitHub releases and replaced after the SHA-256 hash is verified (`crates/ghupdate`) |
+
+Nothing is sent to an outside server. The network is used only to check for and download a new version.
+
 ## Build
 
 You need Rust.
