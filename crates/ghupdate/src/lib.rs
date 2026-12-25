@@ -1,13 +1,14 @@
 //! GitHub 릴리스로 하는 자체 업데이트.
 //!
 //! - [`check`]: 최신 릴리스를 읽어 지금 것보다 새 버전이면 돌려준다. 보내는 정보는 없다(읽기만 한다).
-//! - [`install`]: (Windows) 실행 파일을 옆에 내려받아, 릴리스에 함께 올린 `<파일>.sha256` 과 같을 때만 바꿔 넣고 새로 띄운다.
+//! - [`install`]: (Windows · macOS) 실행 파일을 옆에 내려받아, 릴리스에 함께 올린 `<파일>.sha256` 과 같을 때만 바꿔 넣고 새로 띄운다.
 //! - [`sweep`]: 지난 업데이트가 남긴 옛 실행 파일을 치운다 — 시작할 때 한 번 부른다.
 //! - [`card`](기능 `egui`): 새 버전 알림 카드.
 //!
 //! 통신은 운영체제에 든 `curl` 을 쓴다(Windows 10 이상 · macOS 기본) — TLS 라이브러리를 끌어오지 않는다.
 //!
 //! 릴리스 규칙: 태그 `v1.2.3`, 자산 `<asset>` 과 `<asset>.sha256`(첫 낱말이 16진 SHA-256).
+//! 운영체제마다 자산 이름을 달리해 한 릴리스에 함께 올린다(예: `MyApp.exe`, `MyApp-macos-arm64`) — 앱이 [`Source::asset`] 을 골라 준다.
 
 #[cfg(feature = "egui")]
 pub mod card;
@@ -138,9 +139,9 @@ pub fn sweep() {
     }
 }
 
-/// 자동 설치를 할 수 있는가 — Windows 이고, 실행 파일이 든 폴더에 쓸 수 있다.
+/// 자동 설치를 할 수 있는가 — Windows 나 macOS 이고, 실행 파일이 든 폴더에 쓸 수 있다.
 pub fn can_install() -> bool {
-    if !cfg!(windows) {
+    if !cfg!(any(windows, target_os = "macos")) {
         return false;
     }
     let Ok(exe) = std::env::current_exe() else { return false };
@@ -151,7 +152,7 @@ pub fn can_install() -> bool {
 }
 
 /// 새 버전을 내려받아 바꿔 넣고 새로 띄운다. 성공하면 부른 쪽이 프로그램을 닫는다.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub fn install(src: &Source, release: &Release) -> Result<(), InstallError> {
     use std::fs;
     let exe = std::env::current_exe().map_err(|e| InstallError::Replace(e.to_string()))?;
@@ -174,6 +175,14 @@ pub fn install(src: &Source, release: &Release) -> Result<(), InstallError> {
         return fail(InstallError::Mismatch);
     }
 
+    // 내려받은 파일에는 실행 권한이 없다(macOS).
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Err(e) = fs::set_permissions(&new, fs::Permissions::from_mode(0o755)) {
+            return fail(InstallError::Replace(e.to_string()));
+        }
+    }
     // 실행 중인 파일은 덮어쓸 수 없지만 이름은 바꿀 수 있다. 새 파일을 못 넣으면 되돌린다.
     let _ = fs::remove_file(&old);
     if let Err(e) = fs::rename(&exe, &old) {
@@ -187,9 +196,18 @@ pub fn install(src: &Source, release: &Release) -> Result<(), InstallError> {
     Ok(())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn install(_src: &Source, _release: &Release) -> Result<(), InstallError> {
     Err(InstallError::Unsupported)
+}
+
+/// 파일의 SHA-256(16진 소문자) — macOS 에 든 `shasum` 으로 잰다.
+#[cfg(target_os = "macos")]
+pub fn sha256(path: &Path) -> Option<String> {
+    let out = Command::new("shasum").args(["-a", "256"]).arg(path).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let hash = text.split_whitespace().next()?.to_lowercase();
+    (hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit())).then_some(hash)
 }
 
 /// 파일의 SHA-256(16진 소문자) — Windows 에 든 `certutil` 로 잰다.
@@ -280,7 +298,7 @@ mod tests {
         assert_eq!(size_text(7025152), "6.7 MB");
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn hashes_a_file() {
         let p = std::env::temp_dir().join(format!("ghupdate-hash-{}.bin", std::process::id()));

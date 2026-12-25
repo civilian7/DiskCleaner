@@ -619,6 +619,7 @@ impl App {
             return;
         }
         let Some(release) = self.update_release.clone() else { return };
+        // 이 운영체제용 실행 파일(크기를 안다)과 해시가 릴리스에 있어야 설치한다.
         let can_install = release.has_sum && ghupdate::can_install();
         let busy = (can_install && (self.working() || self.update_job.is_some())).then(|| crate::i18n::t("작업이 끝난 뒤에 할 수 있습니다").to_string());
         let icon = app_icon_texture(ctx);

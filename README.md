@@ -8,9 +8,22 @@
 
 ## 내려받기
 
-[최신 릴리스](https://github.com/civilian7/DiskCleaner/releases/latest)에서 `DiskCleaner.exe`를 받아 실행합니다. 새 버전이 나오면 창 위쪽의 제품 이름이 깜빡이고 눌러서 바로 업데이트할 수 있습니다.
+[최신 릴리스](https://github.com/civilian7/DiskCleaner/releases/latest)에서 받아 실행합니다. 새 버전이 나오면 창 위쪽의 제품 이름이 깜빡이고 눌러서 바로 업데이트할 수 있습니다.
 
-코드 서명이 없어서 처음 실행할 때 Windows가 경고를 띄울 수 있습니다. macOS용 실행 파일은 아직 올리지 않아서 아래 방법으로 직접 빌드해야 합니다.
+| 운영체제 | 파일 |
+|---|---|
+| Windows | `DiskCleaner.exe` |
+| macOS (Apple Silicon) | `DiskCleaner-macos-arm64` |
+
+코드 서명이 없어서 처음 실행할 때 Windows가 경고를 띄울 수 있습니다.
+
+macOS에서는 받은 파일에 실행 권한을 주고 격리 표시를 지운 뒤 실행합니다. Intel 맥용 파일은 없어서 아래 방법으로 직접 빌드해야 합니다.
+
+```
+chmod +x DiskCleaner-macos-arm64
+xattr -d com.apple.quarantine DiskCleaner-macos-arm64
+./DiskCleaner-macos-arm64
+```
 
 ## 기능
 

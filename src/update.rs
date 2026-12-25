@@ -2,7 +2,16 @@
 
 pub use ghupdate::{InstallError, Release};
 
-pub const SOURCE: ghupdate::Source = ghupdate::Source { repo: "civilian7/DiskCleaner", asset: "DiskCleaner.exe" };
+/// 릴리스에 올린 실행 파일 이름 — 운영체제마다 다르다. macOS 는 Apple Silicon 용만 올린다(Intel 맥은 릴리스 페이지를 열게 된다).
+const ASSET: &str = if cfg!(windows) {
+    "DiskCleaner.exe"
+} else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+    "DiskCleaner-macos-arm64"
+} else {
+    "DiskCleaner-unsupported"
+};
+
+pub const SOURCE: ghupdate::Source = ghupdate::Source { repo: "civilian7/DiskCleaner", asset: ASSET };
 pub const REPO_URL: &str = "https://github.com/civilian7/DiskCleaner";
 
 /// 지금 이 프로그램의 버전. (화면 자동 점검용 빌드에서만 환경 변수로 바꿀 수 있다 — 업데이트 흐름을 시험한다.)
