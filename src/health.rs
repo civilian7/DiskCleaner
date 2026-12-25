@@ -188,9 +188,9 @@ fn mac_info(volume: &str, disk: &str) -> Info {
     };
     // 연결 방식 — 애플 실리콘 내장 디스크는 「Apple Fabric」, NVMe 는 「PCI-Express」로 나온다.
     let bus = match pick("BusProtocol").as_deref() {
-        Some("Apple Fabric") => "내장".to_string(),
+        Some("Apple Fabric") => crate::i18n::t("내장").to_string(),
         Some("PCI-Express") | Some("PCI") => "NVMe".to_string(),
-        Some("Disk Image") => "디스크 이미지".to_string(),
+        Some("Disk Image") => crate::i18n::t("디스크 이미지").to_string(),
         Some(other) => other.to_string(),
         None => String::new(),
     };

@@ -2030,7 +2030,7 @@ impl App {
         // 경로가 길어 창보다 넓어질 수 있다 — 가로로 밀어 볼 수 있게 한다.
         egui::ScrollArea::horizontal()
             .auto_shrink([false, false])
-            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
             .show(ui, |ui| {
         // 표는 주어진 너비 안에서만 그리므로, 내용에 필요한 너비를 먼저 잡아 준다.
         ui.set_min_width(table_w.max(ui.available_width()));

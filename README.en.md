@@ -6,6 +6,8 @@ DiskCleaner finds the build output, caches, temporary files and duplicate files 
 
 The full guide is in the [user manual](docs/manual.md) (Korean only for now).
 
+![DiskCleaner — folder sizes](docs/images/sizes.png)
+
 ## ⚠️ Read this before you use it
 
 > [!CAUTION]
@@ -65,7 +67,7 @@ The design rule is that deleting the wrong thing is worse than failing to delete
 | Scanning | Folders are read in parallel; the thread count follows the CPU cores and the kind of disk |
 | Deleting | The Recycle Bin goes through the operating system (`trash` crate). Right before deleting, each item is checked again for changes since the scan |
 | Disk info | Storage API and PowerShell on Windows, `diskutil` on macOS. No administrator rights are used |
-| Rules and settings | Stored in plain text files (TOML) you can read and edit |
+| Rules and settings | Stored in plain text files you can read and edit (TOML for rules, `key=value` for settings) |
 | Updates | Downloaded from GitHub releases and replaced after the SHA-256 hash is verified (`crates/ghupdate`) |
 
 Nothing is sent to an outside server. The network is used only to check for and download a new version.
