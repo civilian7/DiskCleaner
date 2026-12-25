@@ -3396,6 +3396,7 @@ fn product_badge(ui: &mut egui::Ui, update: Option<&str>) -> egui::Response {
     if !active {
         return resp;
     }
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "product badge"));
     // 펼침 표시(⌄)
     let c = egui::pos2(rect.right() - 15.0, rect.center().y + 1.0);
     let stroke = egui::Stroke::new(1.5_f32, ink);
@@ -3993,7 +3994,7 @@ fn home_link(ui: &mut egui::Ui) -> egui::Response {
     let width = ui.fonts(|f| f.layout_no_wrap(text.to_string(), font.clone(), egui::Color32::WHITE).size().x);
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(23.0 + width, 18.0), egui::Sense::click());
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(HOME_URL);
-    let color = if resp.hovered() { ui.visuals().strong_text_color() } else { ui.visuals().hyperlink_color };
+    let color = if resp.hovered() { ui.visuals().hyperlink_color } else { ui.visuals().text_color() };
     let p = ui.painter();
     // 집 — 지붕과 몸통, 문.
     let (cx, cy) = (rect.left() + 7.0, rect.center().y);
