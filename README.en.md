@@ -94,7 +94,7 @@ The self-update code (GitHub releases) lives in [`crates/ghupdate`](crates/ghupd
 
 DiskCleaner is free and open source. If it helps you, consider sponsoring it. Sponsorship goes into testing, fixing and adding new cleanup rules.
 
-[♥ Sponsor on GitHub Sponsors](https://github.com/sponsors/civilian7) · [Sponsors](SPONSORS.md)
+[♥ Sponsor on GitHub Sponsors](https://github.com/sponsors/civilian7) · [Sponsors](https://github.com/civilian7#후원해-주신-분들--sponsors)
 
 ## License
 

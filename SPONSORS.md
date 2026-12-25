@@ -1,17 +1,10 @@
 # Sponsors
 
-DiskCleaner is kept going by the people who sponsor it. Thank you.
+후원은 프로젝트가 아니라 만든 사람의 계정으로 받습니다. 그래서 후원자 목록도 한곳에서 보여 드립니다.
 
-이 프로젝트를 후원해 주신 분들입니다. 고맙습니다.
+Sponsorship goes to the author's account, not to a single project, so the list of sponsors lives in one place.
 
-[Become a sponsor / 후원하기](https://github.com/sponsors/civilian7)
+- [후원해 주신 분들 · Sponsors](https://github.com/civilian7#후원해-주신-분들--sponsors)
+- [후원하기 · Become a sponsor](https://github.com/sponsors/civilian7)
 
-## Patrons
-
-_Be the first._
-
-## Supporters
-
-_Be the first._
-
-이름은 원하시는 분만 올립니다. Names are listed only if you ask for it.
+고맙습니다. Thank you.
