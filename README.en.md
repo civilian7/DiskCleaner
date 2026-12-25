@@ -4,7 +4,7 @@
 
 DiskCleaner finds the build output, caches, temporary files and duplicate files that fill up a disk, and cleans them up. It runs on Windows and macOS as a single executable with no installer.
 
-The full guide is in the [user manual](docs/manual.md) (Korean only for now).
+The full guide is in the [user manual](docs/manual.en.md).
 
 ![DiskCleaner — folder sizes](docs/images/sizes.png)
 
