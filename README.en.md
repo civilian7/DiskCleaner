@@ -8,22 +8,9 @@ The full guide is in the [user manual](docs/manual.md) (Korean only for now).
 
 ## Download
 
-Get the file for your system from the [latest release](https://github.com/civilian7/DiskCleaner/releases/latest) and run it. When a new version is out, the product name at the top of the window blinks; click it to update in place.
+Get `DiskCleaner.exe` from the [latest release](https://github.com/civilian7/DiskCleaner/releases/latest) and run it. When a new version is out, the product name at the top of the window blinks; click it to update in place.
 
-| System | File |
-|---|---|
-| Windows | `DiskCleaner.exe` |
-| macOS (Apple Silicon) | `DiskCleaner-macos-arm64` |
-
-The executable is not code-signed, so Windows may show a warning the first time you run it.
-
-On macOS, make the file executable and clear the quarantine flag before running it. There is no Intel Mac binary; build it from source as described below.
-
-```
-chmod +x DiskCleaner-macos-arm64
-xattr -d com.apple.quarantine DiskCleaner-macos-arm64
-./DiskCleaner-macos-arm64
-```
+The executable is not code-signed, so Windows may show a warning the first time you run it. There is no macOS binary yet; build it from source as described below.
 
 ## Features
 
