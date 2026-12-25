@@ -6,6 +6,29 @@ DiskCleaner finds the build output, caches, temporary files and duplicate files 
 
 The full guide is in the [user manual](docs/manual.md) (Korean only for now).
 
+## ⚠️ Read this before you use it
+
+> [!CAUTION]
+> **DiskCleaner deletes files. A file deleted by mistake may be gone for good.**
+> The program checks many things, but you make the final decision. Take your time and read the list before you delete anything.
+
+**The recommended way is "send to the Recycle Bin, check, then empty it".**
+
+1. In the confirmation dialog choose **"Send to Recycle Bin"** (the default). "Delete permanently" cannot be undone; use it only when you must.
+2. Keep working as usual for a few days. Make sure your projects still build and your programs still run.
+3. When nothing is missing, open the Recycle Bin, look through it once more, and empty it. Disk space is freed only when the bin is emptied.
+
+Also:
+
+- **Read the path and the reason of each item before deleting.** Do not select folders you do not recognize. Click a folder name to open it in the file manager.
+- **Select items marked ⚠ or "Check" only after checking them yourself.** At first, use "Select recommended" only.
+- **For duplicates, check in every group that the file marked as the original is the right one.** The guess can be wrong.
+- **Keep your own rules narrow.** A broad rule lists folders you need.
+- **USB sticks and network drives have no Recycle Bin.** Only permanent deletion is possible there, so be extra careful.
+- **Back up important data first.** This program is not a backup tool.
+
+The program comes with no warranty. You are responsible for any data loss.
+
 ## Download
 
 Get `DiskCleaner.exe` from the [latest release](https://github.com/civilian7/DiskCleaner/releases/latest) and run it. When a new version is out, the product name at the top of the window blinks; click it to update in place.
