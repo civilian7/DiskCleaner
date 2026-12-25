@@ -50,7 +50,7 @@ Items marked "Check" are ones the program could not decide about. Read the reaso
 | Top bar | Product name and version, [Empty Recycle Bin], [Windows Disk Cleanup], language (가A), theme (sun / moon) |
 | Left | Drive cards: free space, usage, disk type and health, temperature, date of the last cleanup |
 | Middle | Five tabs: "Folder sizes", "Cleanup", "Duplicates", "Git", "Settings" |
-| Bottom bar | Progress and results, link to the GitHub repository |
+| Bottom bar | Progress and results, "Sponsor" link (GitHub Sponsors), link to the GitHub repository |
 
 ### Drive cards
 
