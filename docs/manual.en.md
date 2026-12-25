@@ -2,7 +2,7 @@
 
 [한국어](manual.md) | **English**
 
-This manual describes DiskCleaner 1.1. Screen names are written in "quotes" and buttons in [brackets]. The screenshots were taken with the Korean interface; drive details and some paths are blurred. To use the English interface, click the language icon (가A) at the top right.
+This manual describes DiskCleaner 1.1. Screen names are written in "quotes" and buttons in [brackets]. Drive details and some paths in the screenshots are blurred. The screenshots show the Korean interface; to switch languages, click the language icon (가A) at the top right.
 
 > [!CAUTION]
 > DiskCleaner deletes files. Send things to the Recycle Bin, keep working for a few days, and empty the bin only after you are sure nothing is missing.
