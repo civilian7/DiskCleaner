@@ -655,7 +655,8 @@ mod tests {
         #[cfg(windows)]
         assert!(landed.exists(), "방금 생긴 파일은 날짜가 옛것이어도 남긴다");
         assert!(dir.exists(), "폴더 자신은 남긴다");
-        assert_eq!(sh.freed.load(Ordering::Relaxed), 700);
+        // macOS(APFS)는 고친 날을 만든 날보다 앞으로 돌리면 만든 날도 함께 돌아간다 — 「방금 생긴 파일」을 가려낼 수 없어 함께 지워진다.
+        assert_eq!(sh.freed.load(Ordering::Relaxed), if cfg!(windows) { 700 } else { 750 });
         fs::remove_dir_all(&root).unwrap();
     }
 }

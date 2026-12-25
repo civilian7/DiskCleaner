@@ -82,9 +82,11 @@ fn grow(rng: &mut Rng, dir: &Path, depth: u32, outside: &Path, big: bool) {
             continue;
         }
         // 가끔은 폴더 대신 바깥을 가리키는 연결(정션)을 둔다.
-        #[cfg(windows)]
         if rng.chance(8) {
+            #[cfg(windows)]
             let _ = crate::clean::junction(&child, outside);
+            #[cfg(unix)]
+            let _ = std::os::unix::fs::symlink(outside, &child);
             continue;
         }
         if fs::create_dir(&child).is_ok() {
@@ -130,8 +132,18 @@ fn links(dir: &Path) -> usize {
     n
 }
 
+/// 시험 폴더를 둘 곳. macOS 의 임시 폴더는 `/private/var` 아래라 검사에서 통째로 빠지는 시스템 영역이다 — 사용자 폴더 아래를 쓴다.
+fn test_base() -> PathBuf {
+    if cfg!(windows) {
+        return std::env::temp_dir();
+    }
+    let base = crate::scan::home_dir().unwrap_or_else(std::env::temp_dir).join(".dc-fuzz-tmp");
+    let _ = fs::create_dir_all(&base);
+    base
+}
+
 fn setup(tag: &str, seed: u64, big: bool) -> (PathBuf, PathBuf, PathBuf) {
-    let base = std::env::temp_dir().join(format!("dc-fuzz-{tag}-{}-{seed}", std::process::id()));
+    let base = test_base().join(format!("dc-fuzz-{tag}-{}-{seed}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     let (root, outside) = (base.join("root"), base.join("outside"));
     fs::create_dir_all(&root).unwrap();
