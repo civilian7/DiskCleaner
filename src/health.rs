@@ -18,6 +18,8 @@ pub struct Info {
     pub kind: String,
     /// 볼륨 상태와 디스크 상태 가운데 나쁜 쪽 — Healthy · Warning · Unhealthy. 모르면 빈 값.
     pub health: String,
+    /// 디스크 온도(°C)와 디스크가 알려 주는 경고 온도. 읽지 못하면 None.
+    pub temp: Option<(i16, Option<i16>)>,
 }
 
 /// 드라이브 루트(`C:\`) → 정보. 다 읽으면 Some 이 된다.
@@ -42,10 +44,10 @@ Get-Volume | Where-Object DriveLetter | ForEach-Object {
   $v = $_
   $part = Get-Partition -DriveLetter $v.DriveLetter | Select-Object -First 1
   $pd = if ($part) { $disks | Where-Object DeviceId -eq $part.DiskNumber | Select-Object -First 1 }
-  "{0}`t{1}`t{2}`t{3}`t{4}`t{5}`t{6}`t{7}" -f $v.DriveLetter, $v.FileSystemLabel, $v.FileSystemType, $v.HealthStatus, $pd.FriendlyName, $pd.MediaType, $pd.BusType, $pd.HealthStatus
+  "{0}`t{1}`t{2}`t{3}`t{4}`t{5}`t{6}`t{7}`t{8}" -f $v.DriveLetter, $v.FileSystemLabel, $v.FileSystemType, $v.HealthStatus, $pd.FriendlyName, $pd.MediaType, $pd.BusType, $pd.HealthStatus, $part.DiskNumber
 }
 Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=4' | ForEach-Object {
-  "{0}`t{1}`t{2}`t`t{3}`tNET`t`t" -f $_.DeviceID.Substring(0,1), $_.VolumeName, $_.FileSystem, $_.ProviderName
+  "{0}`t{1}`t{2}`t`t{3}`tNET`t`t`t" -f $_.DeviceID.Substring(0,1), $_.VolumeName, $_.FileSystem, $_.ProviderName
 }
 "#;
 
@@ -81,10 +83,55 @@ fn read() -> HashMap<String, Info> {
                 model: f[4].to_string(),
                 kind,
                 health: worse(vol_health, disk_health).to_string(),
+                temp: f.get(8).and_then(|n| n.parse::<u32>().ok()).and_then(temperature),
             },
         );
     }
     map
+}
+
+/// 디스크 온도(°C)와 경고 온도 — 디스크에 온도 속성을 묻는다. 관리자 권한이 필요 없다(접근 권한 0 으로 연다).
+/// 온도를 알려 주지 않는 디스크(USB 메모리 등)는 None.
+#[cfg(windows)]
+fn temperature(disk: u32) -> Option<(i16, Option<i16>)> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateFileW(name: *const u16, access: u32, share: u32, sec: *mut u8, disp: u32, flags: u32, tmpl: isize) -> isize;
+        fn DeviceIoControl(h: isize, code: u32, inp: *const u8, in_len: u32, out: *mut u8, out_len: u32, ret: *mut u32, ov: *mut u8) -> i32;
+        fn CloseHandle(h: isize) -> i32;
+    }
+    const IOCTL_STORAGE_QUERY_PROPERTY: u32 = 0x002D_1400;
+    const STORAGE_DEVICE_TEMPERATURE_PROPERTY: u32 = 52;
+    let name: Vec<u16> = std::ffi::OsStr::new(&format!(r"\\.\PhysicalDrive{disk}")).encode_wide().chain(Some(0)).collect();
+    // 읽기 · 쓰기 권한 없이 연다 — 속성만 묻는다.
+    let h = unsafe { CreateFileW(name.as_ptr(), 0, 3, std::ptr::null_mut(), 3, 0, 0) };
+    if h == -1 || h == 0 {
+        return None;
+    }
+    let mut query = [0u8; 12];
+    query[..4].copy_from_slice(&STORAGE_DEVICE_TEMPERATURE_PROPERTY.to_le_bytes());
+    let mut out = [0u8; 512];
+    let mut got = 0u32;
+    let ok = unsafe { DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, query.as_ptr(), 12, out.as_mut_ptr(), 512, &mut got, std::ptr::null_mut()) };
+    unsafe { CloseHandle(h) };
+    if ok == 0 {
+        return None;
+    }
+    parse_temperature(&out[..(got as usize).min(512)])
+}
+
+/// `STORAGE_TEMPERATURE_DATA_DESCRIPTOR` — 머리 24바이트(경고 온도는 10번째 바이트부터, 개수는 12번째부터) 뒤에 16바이트짜리 온도 정보가 이어진다.
+/// 여러 감지기 가운데 첫 번째(디스크 전체 온도)를 쓴다. 말이 안 되는 값은 버린다.
+#[cfg(any(windows, test))]
+fn parse_temperature(out: &[u8]) -> Option<(i16, Option<i16>)> {
+    let short = |at: usize| out.get(at..at + 2).map(|b| i16::from_le_bytes([b[0], b[1]]));
+    if short(12)? < 1 {
+        return None;
+    }
+    let temp = short(24 + 2)?;
+    let warn = short(10).filter(|w| (30..=120).contains(w));
+    (1..=120).contains(&temp).then_some((temp, warn))
 }
 
 /// 두 상태 가운데 나쁜 쪽.
@@ -158,6 +205,8 @@ fn mac_info(volume: &str, disk: &str) -> Info {
         model: plist_value(disk, "MediaName").unwrap_or_default().trim().to_string(),
         kind: [media, bus.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · "),
         health: health.to_string(),
+        // macOS 는 SMART 도구 없이 온도를 알려 주지 않는다.
+        temp: None,
     }
 }
 
@@ -196,6 +245,24 @@ fn read() -> HashMap<String, Info> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_a_temperature() {
+        // SATA SSD: 경고 70, 감지기 1개, 36도.
+        let mut out = vec![0u8; 40];
+        out[8..10].copy_from_slice(&i16::MIN.to_le_bytes());
+        out[10..12].copy_from_slice(&70i16.to_le_bytes());
+        out[12..14].copy_from_slice(&1u16.to_le_bytes());
+        out[26..28].copy_from_slice(&36i16.to_le_bytes());
+        assert_eq!(parse_temperature(&out), Some((36, Some(70))));
+        // 감지기가 없거나, 값이 잘렸거나, 말이 안 되면 없다.
+        out[12] = 0;
+        assert_eq!(parse_temperature(&out), None);
+        out[12] = 1;
+        assert_eq!(parse_temperature(&out[..26]), None);
+        out[26..28].copy_from_slice(&0i16.to_le_bytes());
+        assert_eq!(parse_temperature(&out), None);
+    }
 
     #[test]
     fn reads_a_mac_volume() {

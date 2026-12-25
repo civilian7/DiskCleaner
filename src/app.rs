@@ -1554,7 +1554,18 @@ impl App {
                         None if infos.is_none() => (crate::i18n::t("디스크 정보를 읽는 중…").to_string(), String::new()),
                         None => (String::new(), if d.local { String::new() } else { crate::i18n::t("정리 불가").to_string() }),
                     };
-                    p.galley(egui::pos2(l, t + 98.0), line(foot.0, &small, text, r - l), text);
+                    // 디스크 온도 — 모델 줄의 오른쪽 끝. 온도가 오를수록 파랑 → 초록 → 주황 → 빨강.
+                    let temp_w = match info.and_then(|i| i.temp) {
+                        Some((deg, warn)) => {
+                            let color = temp_color(deg, warn);
+                            let g = p.layout_no_wrap(format!("{deg}°C"), small.clone(), color);
+                            let w = g.size().x;
+                            p.galley(egui::pos2(r - w, t + 98.0), g, color);
+                            w + 8.0
+                        }
+                        None => 0.0,
+                    };
+                    p.galley(egui::pos2(l, t + 98.0), line(foot.0, &small, text, r - l - temp_w), text);
                     // 마지막으로 정리한 날 — 종류 줄의 오른쪽 끝.
                     let cleaned = self.last_clean.get(&d.root).map(|day| crate::tf!("정리 {day}", "Cleaned {day}"));
                     let cleaned_w = match cleaned {
@@ -4099,6 +4110,21 @@ fn home_link(ui: &mut egui::Ui) -> egui::Response {
     p.add(egui::Shape::line(vec![at(-1.3, 5.5), at(-1.3, 2.0), at(1.3, 2.0), at(1.3, 5.5)], line));
     p.text(egui::pos2(rect.left() + 23.0, rect.center().y), egui::Align2::LEFT_CENTER, text, font, color);
     resp
+}
+
+/// 온도의 색 — 30도 아래는 파랑, 40도 초록, 50도 주황, 60도부터 빨강. 사이는 이어서 바뀐다.
+/// 디스크가 알려 주는 경고 온도가 더 낮으면(60도 미만) 그 온도에서 빨강이 되도록 당긴다.
+fn temp_color(deg: i16, warn: Option<i16>) -> egui::Color32 {
+    const STOPS: [(f32, [u8; 3]); 4] = [(30.0, [0x2f, 0x8f, 0xd8]), (40.0, [0x1f, 0xa3, 0x4a]), (50.0, [0xd9, 0x8a, 0x1c]), (60.0, [0xd0, 0x3b, 0x3b])];
+    let hot = warn.map_or(60.0, |w| (w as f32).min(60.0));
+    // 30~60 을 30~hot 에 맞춘다.
+    let t = 30.0 + (deg as f32 - 30.0) * 30.0 / (hot - 30.0).max(1.0);
+    let t = t.clamp(30.0, 60.0);
+    let i = STOPS.windows(2).position(|w| t <= w[1].0).unwrap_or(2);
+    let ((a, ca), (b, cb)) = (STOPS[i], STOPS[i + 1]);
+    let f = (t - a) / (b - a);
+    let mix = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * f).round() as u8;
+    egui::Color32::from_rgb(mix(ca[0], cb[0]), mix(ca[1], cb[1]), mix(ca[2], cb[2]))
 }
 
 /// `x,y,너비,높이,최대화` 한 줄을 읽는다.
