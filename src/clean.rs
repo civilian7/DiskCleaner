@@ -122,7 +122,7 @@ fn run(root: &Path, job: &Job, to_trash: bool, sh: &CleanShared) -> Option<Strin
         if trash_limit.is_some_and(|max| job.size > max) {
             return Some(crate::i18n::t("휴지통보다 커서 휴지통에 넣을 수 없습니다 — 지우려면 「영구 삭제」를 선택하세요").into());
         }
-        return trash::delete(&job.path).err().map(|e| {
+        return send_to_trash(&job.path).err().map(|e| {
             if odd_path(&job.path) {
                 crate::i18n::t("휴지통에 넣을 수 없는 이름입니다 — 「영구 삭제」로 지우세요").to_string()
             } else {
@@ -355,7 +355,7 @@ fn remove_old(dir: &Path, before: std::time::SystemTime, to_trash: bool, trash_m
                 err.get_or_insert_with(|| format!("{} — {}", path.display(), crate::i18n::t("휴지통보다 커서 휴지통에 넣을 수 없습니다 — 지우려면 「영구 삭제」를 선택하세요")));
                 continue;
             }
-            let res = if to_trash { trash::delete(&path).map_err(|e| e.to_string()) } else { remove_file_force(&path).map_err(|e| e.to_string()) };
+            let res = if to_trash { send_to_trash(&path).map_err(|e| e.to_string()) } else { remove_file_force(&path).map_err(|e| e.to_string()) };
             match res {
                 Ok(()) if !to_trash => {
                     sh.freed.fetch_add(md.len(), Ordering::Relaxed);
@@ -724,6 +724,22 @@ fn tree_size(path: &Path) -> u64 {
         return md.len();
     }
     fs::read_dir(path).into_iter().flatten().flatten().map(|e| tree_size(&e.path())).sum()
+}
+
+/// 휴지통으로 보낸다.
+///
+/// macOS 에서는 Finder 를 조종하는 기본 방식을 쓰지 않는다 — 그 방식은 「Finder 를 제어하려고 합니다」 권한 창을 띄우고,
+/// 답할 때까지 지우기가 멈춘다. 대신 파일 관리자(NSFileManager)에 직접 맡긴다(권한 창이 없다. Finder 의 「되돌려 놓기」는 없다).
+pub fn send_to_trash(path: &Path) -> Result<(), trash::Error> {
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        let mut ctx = trash::TrashContext::default();
+        ctx.set_delete_method(DeleteMethod::NsFileManager);
+        ctx.delete(path)
+    }
+    #[cfg(not(target_os = "macos"))]
+    trash::delete(path)
 }
 
 /// 시험용 — 정션을 만든다. 콘솔 창을 띄우지 않는다(시험 실행 파일에는 콘솔이 없어, 그냥 부르면 부를 때마다 터미널 창이 열린다).

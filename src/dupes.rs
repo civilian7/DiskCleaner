@@ -655,7 +655,7 @@ fn delete_one(job: &DelJob, to_trash: bool, sh: &DelShared) -> Option<String> {
             Ok(Some(max)) if len > max => return Some(crate::i18n::t("휴지통보다 커서 휴지통에 넣을 수 없습니다 — 지우려면 「영구 삭제」를 선택하세요").into()),
             Ok(_) => {}
         }
-        return trash::delete(&job.path).err().map(|e| e.to_string());
+        return crate::clean::send_to_trash(&job.path).err().map(|e| e.to_string());
     }
     match crate::clean::remove_file_force(&crate::clean::verbatim(&job.path)) {
         Ok(()) => {
