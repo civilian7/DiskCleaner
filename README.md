@@ -90,6 +90,12 @@ cargo build --release
 
 GitHub 릴리스로 자체 업데이트를 하는 부분은 [`crates/ghupdate`](crates/ghupdate)로 분리해 두어 다른 프로그램에서도 쓸 수 있습니다.
 
+## 후원
+
+DiskCleaner는 무료이고 소스를 공개합니다. 도움이 되었다면 후원으로 응원해 주세요. 시험하고 고치고 새 정리 규칙을 넣는 시간에 쓰입니다.
+
+[♥ GitHub Sponsors에서 후원하기](https://github.com/sponsors/civilian7) · [후원자 목록](SPONSORS.md)
+
 ## 라이선스
 
 [MIT](LICENSE)

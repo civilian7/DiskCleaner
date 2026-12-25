@@ -2016,6 +2016,12 @@ impl App {
                 }
                 ui.add_space(8.0);
                 ui.separator();
+                ui.add_space(8.0);
+                if sponsor_link(ui).clicked() {
+                    open_folder(Path::new(SPONSOR_URL));
+                }
+                ui.add_space(8.0);
+                ui.separator();
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     // 아직 알릴 것이 없으면 쓰는 법을 한 줄로 보인다.
                     let hint = crate::i18n::t("드라이브를 선택하면 폴더 용량이 나옵니다. 「검사」는 찾기만 하고 지우지 않습니다.");
@@ -4138,6 +4144,34 @@ pub(crate) fn settings_path() -> Option<PathBuf> {
 const HOME_URL: &str = crate::update::REPO_URL;
 
 /// 홈 아이콘(가는 선) + 주소. 누르면 브라우저로 연다.
+/// 후원 페이지(GitHub Sponsors).
+const SPONSOR_URL: &str = "https://github.com/sponsors/civilian7";
+
+/// 아래 줄의 후원 링크 — 하트와 「후원」. 평소에는 글자색, 올리면 분홍.
+fn sponsor_link(ui: &mut egui::Ui) -> egui::Response {
+    let text = crate::i18n::t("후원");
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let width = ui.fonts(|f| f.layout_no_wrap(text.to_string(), font.clone(), egui::Color32::WHITE).size().x);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(20.0 + width, 18.0), egui::Sense::click());
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(crate::i18n::t("이 프로그램이 도움이 되었다면 후원으로 응원해 주세요 — GitHub Sponsors 를 엽니다"));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Link, true, "sponsor"));
+    let pink = egui::Color32::from_rgb(0xdb, 0x61, 0xa2);
+    let color = if resp.hovered() { pink } else { ui.visuals().text_color() };
+    let p = ui.painter();
+    // 하트 — 위의 두 원과 아래 세모.
+    let (cx, cy) = (rect.left() + 7.0, rect.center().y);
+    let r = 3.3_f32;
+    p.circle_filled(egui::pos2(cx - r + 0.4, cy - 1.6), r, pink);
+    p.circle_filled(egui::pos2(cx + r - 0.4, cy - 1.6), r, pink);
+    p.add(egui::Shape::convex_polygon(
+        vec![egui::pos2(cx - 6.0, cy - 0.3), egui::pos2(cx + 6.0, cy - 0.3), egui::pos2(cx, cy + 6.0)],
+        pink,
+        egui::Stroke::NONE,
+    ));
+    p.text(egui::pos2(rect.left() + 20.0, rect.center().y), egui::Align2::LEFT_CENTER, text, font, color);
+    resp
+}
+
 fn home_link(ui: &mut egui::Ui) -> egui::Response {
     let text = "github.com/civilian7/DiskCleaner";
     let font = egui::TextStyle::Body.resolve(ui.style());

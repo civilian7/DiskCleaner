@@ -632,3 +632,5 @@ Git 저장소 안에서만 ||| Only inside a Git repository
 내장 ||| Internal
 디스크 이미지 ||| Disk image
 드라이브가 제거되어 첫 드라이브로 옮겼습니다. ||| The drive was removed; moved to the first drive.
+후원 ||| Sponsor
+이 프로그램이 도움이 되었다면 후원으로 응원해 주세요 — GitHub Sponsors 를 엽니다 ||| If this program helps you, consider sponsoring it — opens GitHub Sponsors

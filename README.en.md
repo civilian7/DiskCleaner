@@ -90,6 +90,12 @@ Settings and your rules are stored in `%APPDATA%\DiskCleaner` on Windows and `~/
 
 The self-update code (GitHub releases) lives in [`crates/ghupdate`](crates/ghupdate) so that other programs can reuse it.
 
+## Sponsor
+
+DiskCleaner is free and open source. If it helps you, consider sponsoring it. Sponsorship goes into testing, fixing and adding new cleanup rules.
+
+[♥ Sponsor on GitHub Sponsors](https://github.com/sponsors/civilian7) · [Sponsors](SPONSORS.md)
+
 ## License
 
 [MIT](LICENSE)
